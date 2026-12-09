@@ -1733,7 +1733,8 @@
             }
         }
 
-        if (navigator.geolocation) {
+        const isAppEnv = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true || document.body.classList.contains('is-pwa');
+        if (isAppEnv && navigator.geolocation) {
             watchId = navigator.geolocation.watchPosition(onPosition, e => { console.warn(e); }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
         }
     })();

@@ -1208,8 +1208,14 @@ document.addEventListener('DOMContentLoaded', function() {
 
     // Auto-sync offline ride history to server with a recursive sequential sync lock (Mutex Lock) (Task P0-4)
     let isSyncingRides = false;
-    async function syncRideHistory() {
-        if (isSyncingRides) return;
+    let activeRideSync = null;
+    function syncRideHistory() {
+        if (!activeRideSync) {
+            activeRideSync = runRideHistorySync().finally(() => { activeRideSync = null; });
+        }
+        return activeRideSync;
+    }
+    async function runRideHistorySync() {
         isSyncingRides = true;
 
         const token = localStorage.getItem('accessToken');
@@ -1283,8 +1289,9 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     // Run sync on startup and listen for online event
+    window.syncRideHistory = syncRideHistory;
     syncRideHistory();
-    window.addEventListener('online', syncRideHistory);
+    window.addEventListener('online', () => syncRideHistory());
 
     // =========================================================================
     // 其他全域腳本 (Dark mode, Modal 等) (你原有的程式碼)

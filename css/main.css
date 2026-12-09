@@ -854,11 +854,16 @@ body.is-pwa #app-ride-page { display: flex !important; }
 /* ── App Bottom Navigation Bar (app-only) ─────────────────────────────────── */
 
 /* Light theme — only applied in PWA/App mode when body has .app-light-theme class */
-body.is-pwa.app-light-theme,
-@media (display-mode: standalone) { body.app-light-theme {
+body.is-pwa.app-light-theme {
     color: #1b3a1f !important;
     background-color: #f5faf5 !important;
-} }
+}
+@media (display-mode: standalone) {
+    body.app-light-theme {
+        color: #1b3a1f !important;
+        background-color: #f5faf5 !important;
+    }
+}
 
 body.is-pwa.app-light-theme header,
 body.is-pwa.app-light-theme footer {

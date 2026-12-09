@@ -640,6 +640,11 @@
       }
 
       function startGpsTracking() {
+        const isAppEnv = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true || document.body.classList.contains('is-pwa');
+        if (!isAppEnv) {
+          document.getElementById('gps-status').textContent = '網頁版不提供 GPS 定位，請使用 App';
+          return;
+        }
         if (!('geolocation' in navigator)) {
           document.getElementById('gps-status').textContent = '此瀏覽器不支援 GPS';
           return;
