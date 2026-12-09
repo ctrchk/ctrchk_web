@@ -1731,9 +1731,11 @@
                 const addAppleBtn = document.getElementById('btn-add-apple-wallet');
                 const addGoogleBtn = document.getElementById('btn-add-google-wallet');
                 const walletSec = document.getElementById('ml-wallet-section');
+                // Wallet banner is hidden while the WalletWallet integration is being repaired; set to true to restore.
+                const WALLET_BANNER_ENABLED = false;
                 if (addAppleBtn) addAppleBtn.href = `/api/user?action=wallet-pass&user_id=${resolvedUserId}&wallet=apple`;
                 if (addGoogleBtn) addGoogleBtn.href = `/api/user?action=wallet-pass&user_id=${resolvedUserId}&wallet=google`;
-                if (walletSec) walletSec.style.display = 'flex';
+                if (walletSec && WALLET_BANNER_ENABLED) walletSec.style.display = 'flex';
             }
 
             const cardRank = String(u.mileage_rank || 'bronze').toLowerCase();
