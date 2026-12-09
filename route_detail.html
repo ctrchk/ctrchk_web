@@ -750,6 +750,24 @@
         '962':250,'962A':250,'962P':150,'962X':130,'X935':210,'S90':200,'S91':200,
       };
 
+      async function fetchConqueredRouteIds() {
+        const token = localStorage.getItem('accessToken');
+        const storedUser = JSON.parse(localStorage.getItem('user') || '{}');
+        const userId = storedUser.id || storedUser.userId;
+        if (!token || !userId) return [];
+        try {
+          const res = await fetch(`/api/user?user_id=${encodeURIComponent(userId)}`, {
+            headers: { 'Authorization': `Bearer ${token}` },
+            cache: 'no-store'
+          });
+          if (!res.ok) return [];
+          const u = await res.json();
+          return Array.isArray(u.conquered_route_ids) ? u.conquered_route_ids.map(String) : [];
+        } catch (e) {
+          return [];
+        }
+      }
+
       async function initStartRide() {
         const isPwa = window.matchMedia('(display-mode: standalone)').matches ||
                       navigator.standalone === true ||
@@ -775,7 +793,7 @@
         const cost = routeDataObj.unlock_cost || 0;
         const isSpecial = routeDataObj.is_special || false;
         const unlockedRoutes = JSON.parse(localStorage.getItem('unlockedRoutes') || '[]');
-        const conqueredRoutes = JSON.parse(localStorage.getItem('conqueredRoutes') || '[]');
+        const conqueredRoutes = [...JSON.parse(localStorage.getItem('conqueredRoutes') || '[]'), ...(await fetchConqueredRouteIds())].map(String);
 
         const isLocked = isSpecial && cost > 0 && !unlockedRoutes.includes(routeId);
         const isConquered = conqueredRoutes.includes(routeId);
