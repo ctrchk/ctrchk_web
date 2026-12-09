@@ -1904,3 +1904,34 @@ body.rank-gold #app-home .app-quick-grid .app-quick-item span {
   font-size: 0.92em !important;
   line-height: 1.6 !important;
 }
+
+:root:has(body.app-light-theme) {
+  background-color: #f5faf5 !important;
+}
+
+body.app-light-theme #setup-panel.setup-panel {
+  background: #ffffff;
+  color: #1b3a1f;
+  border-color: #cfe6cf;
+}
+
+body.app-light-theme #setup-panel .search-row {
+  background: #f1f8f1;
+  border-color: #cfe6cf;
+}
+
+body.app-light-theme #setup-panel input {
+  color: #1b3a1f;
+}
+
+body.app-light-theme #btn-add-wp {
+  color: #2e7d32;
+  background: #eef6ee;
+  border-color: #a5d6a7;
+}
+
+body.app-light-theme .app-map-terminal-hint {
+  background: rgba(255, 255, 255, 0.92);
+  color: #2e7d32;
+  border-color: #a5d6a7;
+}
