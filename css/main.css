@@ -881,17 +881,6 @@ body.is-pwa.app-light-theme .lang-switcher-btn {
     color: #1b3a1f;
 }
 
-body.is-pwa.app-light-theme div:not(.nav-instruction):not(.nav-dist-val):not(.nav-next-road):not(.stat-value):not(.stat-label):not(.app-route-id):not(.route-id-code):not(.route-card-id):not(.db-level-badge):not(.db-ride-xp):not(.app-ride-cta-text):not(.app-ride-cta-text *),
-body.is-pwa.app-light-theme p:not(.app-ride-cta-text *),
-body.is-pwa.app-light-theme span:not(.nav-dist-unit):not(.stat-value span):not(.app-route-id):not(.route-id-code):not(.route-card-id):not(.db-level-badge):not(.db-ride-xp),
-body.is-pwa.app-light-theme h1,
-body.is-pwa.app-light-theme h2:not(#badge-earned-title),
-body.is-pwa.app-light-theme h3:not(.nav-instruction):not(.app-ride-cta-text *),
-body.is-pwa.app-light-theme label,
-body.is-pwa.app-light-theme li {
-    color: #1b3a1f !important;
-}
-
 body.is-pwa.app-light-theme .filter-button {
     background-color: var(--app-bg-card, #ffffff);
     color: var(--app-text-primary, #1b3a1f);
@@ -965,6 +954,8 @@ body.is-pwa.app-light-theme {
 @media (display-mode: standalone) {
     @media (prefers-color-scheme: light) {
         body:not(.app-theme-explicit) {
+            background-color: #f5faf5 !important;
+            color: #1b3a1f !important;
             --app-bg-primary: #f5faf5;
             --app-bg-secondary: #eaf4ea;
             --app-bg-card: #ffffff;
@@ -1866,6 +1857,8 @@ body.rank-gold #app-home .app-quick-grid .app-quick-item span {
   width: 100% !important;
   height: 100% !important;
   object-fit: cover !important;
+}
+
 /* --- Global Terms Agreement Modal Scroll Area Text Color Lock --- */
 #global-terms-scroll-area,
 #global-terms-scroll-area div,
