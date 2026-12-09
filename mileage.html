@@ -1981,11 +1981,13 @@
                     const mergedUser = Object.assign({}, storedUser, u);
                     localStorage.setItem('user', JSON.stringify(mergedUser));
 
-                    // Re-render completely with fresh database results
-                    renderUserProfile(mergedUser);
-
-                    // Expiration Warning
-                    drawExpiryChart(u.expiry_schedule || [], u.approaching_expiry_km || 0);
+                    // Fresh data is already saved above; a render error must not be reported as a failed sync
+                    try {
+                        renderUserProfile(mergedUser);
+                        drawExpiryChart(u.expiry_schedule || [], u.approaching_expiry_km || 0);
+                    } catch (renderErr) {
+                        console.error('Failed to render mileage profile:', renderErr);
+                    }
 
                     // Fetch detailed ride history to build Changelog detailed mileage log
                     try {

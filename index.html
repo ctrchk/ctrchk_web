@@ -1079,7 +1079,9 @@ body.app-light-theme .app-stat-pill .val { color: var(--app-text-primary, #1b3a1
     async function fetchHomeWeather() {
         const tempEl = document.getElementById('app-home-temp');
         if (!tempEl) return;
+        const isPwa = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true || document.body.classList.contains('is-pwa');
         try {
+            if (!isPwa) throw new Error('Browser users get the general Hong Kong temperature without requesting location');
             const pos = await new Promise((resolve, reject) => {
                 navigator.geolocation.getCurrentPosition(resolve, reject, { timeout: 5000 });
             });
