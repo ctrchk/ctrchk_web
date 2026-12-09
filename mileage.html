@@ -1939,10 +1939,13 @@
         }
 
         // Initialize state
+        let profileRequestSeq = 0;
         async function initPremiumPage() {
+            const requestSeq = ++profileRequestSeq;
+            const isLatestRequest = () => requestSeq === profileRequestSeq;
             if (!isLoggedIn()) {
                 fallbackToGuest();
-                return;
+                return false;
             }
             const token = localStorage.getItem('accessToken');
             const userStr = localStorage.getItem('user');
@@ -1971,6 +1974,7 @@
                 });
                 if (res.ok) {
                     const u = await res.json();
+                    if (!isLatestRequest()) return null;
 
                     // Sync and merge fresh profile data back to localStorage user object
                     const storedUser = JSON.parse(localStorage.getItem('user') || '{}');
@@ -2006,6 +2010,7 @@
                             renderDynamicPrivileges(String(mergedUser.mileage_rank || 'bronze').toLowerCase());
                         });
                     });
+                    return true;
                 } else {
                     console.warn("API response not OK, falling back to guest mode visualization.");
                     if (res.status === 401) {
@@ -2019,6 +2024,7 @@
                             fallbackToGuest();
                         }
                     }
+                    return false;
                 }
 
             } catch (err) {
@@ -2026,6 +2032,15 @@
                 if (!cachedUser) {
                     fallbackToGuest();
                 }
+                return false;
+            }
+        }
+
+        function countPendingRides() {
+            try {
+                return JSON.parse(localStorage.getItem('unsyncedRides') || '[]').length;
+            } catch (e) {
+                return 0;
             }
         }
 
@@ -2033,8 +2048,18 @@
             const icon = document.getElementById('sync-icon');
             if (icon) icon.classList.add('fa-spin');
             try {
-                await initPremiumPage();
-                alert('里程與 Elite Score 已即時同步！');
+                if (typeof window.syncRideHistory === 'function') {
+                    await window.syncRideHistory();
+                }
+                const refreshed = await initPremiumPage();
+                const pendingRides = countPendingRides();
+                if (pendingRides > 0) {
+                    alert(`還有 ${pendingRides} 筆騎行尚未上傳，請確認網路連線後再試`);
+                } else if (refreshed === false) {
+                    alert('同步失敗，請檢查網路連線');
+                } else {
+                    alert('里程與 Elite Score 已即時同步！');
+                }
             } catch (e) {
                 alert('同步失敗，請檢查網路連線');
             } finally {

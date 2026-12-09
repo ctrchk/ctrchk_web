@@ -1590,6 +1590,8 @@
       },
 
       requestLocation() {
+        const isAppEnv = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true || document.body.classList.contains('is-pwa');
+        if (!isAppEnv) return;
         if ("geolocation" in navigator) {
           navigator.geolocation.getCurrentPosition(
             (pos) => {

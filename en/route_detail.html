@@ -280,6 +280,8 @@
       }
 
       function startGps() {
+        const isAppEnv = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true || document.body.classList.contains('is-pwa');
+        if (!isAppEnv) { document.getElementById('gps-status').textContent = 'GPS is available in the app only'; return; }
         if (!('geolocation' in navigator)) { document.getElementById('gps-status').textContent = 'GPS not supported'; return; }
         document.getElementById('btn-gps').classList.add('active');
         document.getElementById('btn-gps').textContent = '⏹ Stop GPS';
