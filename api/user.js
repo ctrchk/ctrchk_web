@@ -33,6 +33,29 @@ async function ensureUsersUsernameColumn() {
   await _ensureUsersUsernameColumnPromise;
 }
 
+const CONQUEST_STOPS_RATIO = 0.8;
+
+// A route is conquered when a ride completed it (all_stops) or reached at least 80% of its stops.
+async function getConqueredRouteIds(userId) {
+  const { rows } = await query(
+    `SELECT ch.route_id,
+            MAX(CASE WHEN ch.all_stops THEN 1 ELSE 0 END) AS completed_flag,
+            MAX(COALESCE(ch.stops_count, 0)) AS best_stops,
+            MAX(r.total_stops) AS total_stops
+       FROM cycling_history ch
+       LEFT JOIN (
+         SELECT route_number, dept, COALESCE(jsonb_array_length(stops), 0) AS total_stops FROM routes
+       ) r ON r.route_number = ch.route_id OR (r.dept || '-' || r.route_number) = ch.route_id
+      WHERE ch.user_id = $1 AND ch.route_id IS NOT NULL
+      GROUP BY ch.route_id`,
+    [userId]
+  );
+  return rows
+    .filter(r => Number(r.completed_flag) === 1
+      || (Number(r.total_stops) > 0 && Number(r.best_stops) / Number(r.total_stops) >= CONQUEST_STOPS_RATIO))
+    .map(r => r.route_id);
+}
+
 let _ensureRideTablesPromise = null;
 async function ensureRideTables() {
   if (!_ensureRideTablesPromise) {
@@ -138,6 +161,16 @@ async function ensureRideTables() {
       try { await query(`ALTER TABLE user_game_profile ADD COLUMN IF NOT EXISTS wallet_serial VARCHAR(64);`); } catch(e) {}
       try { await query(`ALTER TABLE cycling_history ADD COLUMN IF NOT EXISTS client_uuid VARCHAR(36) UNIQUE;`); } catch(e) {}
       try { await query(`ALTER TABLE user_game_profile ADD COLUMN IF NOT EXISTS catalog_reward_claimed BOOLEAN DEFAULT FALSE;`); } catch(e) {}
+      for (const ddl of [
+        `ALTER TABLE user_game_profile ADD COLUMN IF NOT EXISTS elite_score NUMERIC DEFAULT 0;`,
+        `ALTER TABLE user_game_profile ADD COLUMN IF NOT EXISTS elevation_gain_30 NUMERIC DEFAULT 0;`,
+        `ALTER TABLE user_game_profile ADD COLUMN IF NOT EXISTS consistency_days_30 INTEGER DEFAULT 0;`,
+        `ALTER TABLE user_game_profile ADD COLUMN IF NOT EXISTS exploration_ratio NUMERIC DEFAULT 0;`,
+        `ALTER TABLE user_game_profile ADD COLUMN IF NOT EXISTS community_contribution INTEGER DEFAULT 0;`,
+        `ALTER TABLE user_game_profile ADD COLUMN IF NOT EXISTS current_season INTEGER DEFAULT 1;`,
+      ]) {
+        try { await query(ddl); } catch(e) { console.warn('[ensureRideTables] column migration failed:', e.message); }
+      }
       try {
         await query(`
           CREATE TABLE IF NOT EXISTS terms_agreements (
@@ -1256,6 +1289,7 @@ export default async function handler(req, res) {
     }
 
     try {
+      await ensureRideTables();
       let { google_id, email, user_id } = req.query;
 
       if (!google_id && !email && !user_id) {
@@ -1393,11 +1427,7 @@ export default async function handler(req, res) {
         let conqueredCount = 0;
         let totalRoutesCount = 12;
         try {
-          const { rows: conqueredRows } = await query(
-            `SELECT DISTINCT route_id FROM cycling_history WHERE user_id = $1 AND route_id IS NOT NULL`,
-            [userId]
-          );
-          conqueredCount = conqueredRows.length;
+          conqueredCount = (await getConqueredRouteIds(userId)).length;
           const { rows: routesCountRows } = await query('SELECT COUNT(*) AS total_count FROM routes');
           totalRoutesCount = Math.max(1, Number(routesCountRows[0]?.total_count || 12));
         } catch (xErr) {
@@ -1574,11 +1604,7 @@ export default async function handler(req, res) {
 
       // Fetch conquered (completed) route IDs for the collection system
       try {
-        const { rows: conqueredRows } = await query(
-          `SELECT DISTINCT route_id FROM cycling_history WHERE user_id = $1 AND route_id IS NOT NULL`,
-          [user.id]
-        );
-        user.conquered_route_ids = conqueredRows.map(r => r.route_id);
+        user.conquered_route_ids = await getConqueredRouteIds(user.id);
       } catch (e) {
         user.conquered_route_ids = [];
       }
