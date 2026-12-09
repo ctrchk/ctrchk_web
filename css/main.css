@@ -1066,6 +1066,24 @@ body.app-light-theme .app-map-tooltip {
     }
 }
 
+/* ── Light theme: hardcoded dark-theme values that lose contrast on light surfaces ── */
+body.app-light-theme .medal-name { color: #2e7d32; }
+body.app-light-theme .medal-date { color: #b58900; }
+body.app-light-theme .medal-card model-viewer { background: radial-gradient(circle at center, #f0f8f0, #dcebdc); }
+body.app-light-theme #ride-loading-overlay {
+    background: var(--app-bg-primary, #f5faf5) !important;
+    color: var(--app-text-primary, #1b3a1f) !important;
+}
+body.app-light-theme #room-members-panel {
+    background: rgba(0,0,0,0.03) !important;
+    border-color: rgba(0,0,0,0.1) !important;
+}
+body.app-light-theme #btn-pause-close {
+    background: rgba(0,0,0,0.05) !important;
+    color: #1b3a1f !important;
+    border-color: rgba(0,0,0,0.15) !important;
+}
+
 /* ── Leaflet tooltip styling for dark app theme ── */
 .app-map-tooltip {
     background: rgba(18,31,20,0.9) !important;
