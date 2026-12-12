@@ -33,6 +33,17 @@ function broadcastRouteUpdate(data = {}) {
 }
 window.broadcastRouteUpdate = broadcastRouteUpdate;
 
+function clearRouteCaches() {
+    ['CTRCHK_ROUTES_CACHE', 'CTRCHK_ROUTES_TS', 'CTRCHK_OVERRIDES_CACHE', 'CTRCHK_OVERRIDES_TS']
+        .forEach((key) => localStorage.removeItem(key));
+}
+
+if (window.ctrcSyncChannel) {
+    window.ctrcSyncChannel.addEventListener('message', (event) => {
+        if (event.data && event.data.type === 'ROUTE_UPDATED') clearRouteCaches();
+    });
+}
+
 /**
  * @file main.js
  * @description 網站全域腳本。【最終修正與結構優化版】
@@ -1161,7 +1172,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
     // Global data caching (Routes, User Profile)
     async function initGlobalData() {
-        const CACHE_TTL = 3600000; // 1 hour
+        const CACHE_TTL = 300000; // 5 minutes: admin route edits must reach the PWA quickly
         const now = Date.now();
 
         // 1. Routes cache
