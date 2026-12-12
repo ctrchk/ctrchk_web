@@ -1,9 +1,9 @@
 // CTRC HK Service Worker — PWA 離線緩存
-// Version: 2.4.3
+// Version: 2.4.4
 
-const CACHE_NAME = 'ctrchk-v12';
-const STATIC_CACHE = 'ctrchk-static-v12';
-const DYNAMIC_CACHE = 'ctrchk-dynamic-v12';
+const CACHE_NAME = 'ctrchk-v13';
+const STATIC_CACHE = 'ctrchk-static-v13';
+const DYNAMIC_CACHE = 'ctrchk-dynamic-v13';
 
 // 預緩存的靜態資源（核心 shell）
 const PRECACHE_URLS = [
@@ -118,6 +118,22 @@ self.addEventListener('fetch', (event) => {
               })
           )
         )
+    );
+    return;
+  }
+
+  // 路線資料：Network-first，確保管理員修改的路線能即時生效；離線時才使用緩存
+  if (url.pathname === '/routes.json') {
+    event.respondWith(
+      fetch(request)
+        .then((res) => {
+          if (res.ok && !res.redirected) {
+            const clone = res.clone();
+            caches.open(STATIC_CACHE).then((cache) => cache.put(request, clone));
+          }
+          return res;
+        })
+        .catch(() => caches.match(request))
     );
     return;
   }
