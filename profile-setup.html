@@ -30,6 +30,45 @@
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang TC', sans-serif;
             min-height: 100vh;
         }
+        /* Web pages use the main site's light palette; the PWA keeps its dark theme via body.is-pwa */
+        body:not(.is-pwa) {
+            --app-bg-primary: #f5faf5;
+            --app-bg-card: #ffffff;
+            --app-bg-card2: #f0f8f0;
+            --app-accent: #2e7d32;
+            --app-text-primary: #1b3a1f;
+            --app-text-secondary: #2e7d32;
+            --app-border: #c8e6c9;
+        }
+        .profile-setup-container input:not([type="checkbox"]),
+        .profile-setup-container select,
+        .profile-setup-container textarea {
+            background: var(--app-bg-card);
+            color: var(--app-text-primary);
+            border: 1px solid var(--app-border);
+            border-radius: 8px;
+            padding: 0.6em 0.8em;
+            font-size: 1em;
+        }
+        .profile-setup-container option {
+            background: var(--app-bg-card);
+            color: var(--app-text-primary);
+        }
+        .profile-setup-container input::placeholder {
+            color: var(--app-text-secondary);
+            opacity: 0.7;
+        }
+        body:not(.is-pwa) .progress-bar {
+            background: var(--app-border);
+        }
+        body:not(.is-pwa) .required-notice {
+            background: #fff8e1;
+            border-color: #ffe082;
+            color: #8a5a00;
+        }
+        body:not(.is-pwa) .wizard-btn-next {
+            color: #ffffff;
+        }
         .profile-setup-container {
             max-width: 600px;
             margin: 2em auto;

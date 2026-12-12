@@ -50,6 +50,19 @@
         footer { background: var(--app-bg-primary, #121f14); border-top: 1px solid var(--app-border, #2d4d2d); }
     }
 
+    /* Web pages use the main site's light palette; the PWA keeps its dark theme via body.is-pwa */
+    body:not(.is-pwa) {
+        --app-bg-primary: #f5faf5;
+        --app-bg-secondary: #eaf4ea;
+        --app-bg-card: #ffffff;
+        --app-bg-card2: #f0f8f0;
+        --app-accent: #2e7d32;
+        --app-accent-light: #388e3c;
+        --app-text-primary: #1b3a1f;
+        --app-text-secondary: #2e7d32;
+        --app-border: #c8e6c9;
+    }
+
     /* ── Top bar (app/PWA only) ── */
     .db-top-bar {
         display: flex;

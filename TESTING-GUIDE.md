@@ -93,7 +93,7 @@ User logs in with Google → Junior Member → Completes Profile → Upgrades to
      - Preferred Area (required)
      - Optional: Birthdate, Bike Type
    - Progress bar should update as you fill fields
-   - Click "完成設定，升級為高級用戶"
+   - Click "立即完成，免費升級高級會員" (final step button)
 
 6. **Verify Upgrade**
    - Should see: "恭喜！您已成功升級為高級用戶！"

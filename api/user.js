@@ -2298,7 +2298,7 @@ export default async function handler(req, res) {
         const newRole = currentRole === 'admin' ? 'admin' : 'senior';
         const profileCompleted = newRole !== 'admin';
         const params = [newRole, full_name, phone || null, experience, preferredAreaStr,
-                        birthdate || null, bike_type || null, profileCompleted, userId];
+                        birthdate || null, bike_type || null, profileCompleted];
         let avatarClause = '';
         let usernameClause = '';
         if (sanitizedAvatarUrl !== undefined) {
@@ -2307,6 +2307,7 @@ export default async function handler(req, res) {
         if (normalizedUsername !== undefined) {
           usernameClause = `, username = $${params.push(normalizedUsername)}`;
         }
+        const userIdParam = params.push(userId);
         await query(
           `UPDATE users
             SET user_role = $1, full_name = $2, phone = $3, experience = $4,
@@ -2315,7 +2316,7 @@ export default async function handler(req, res) {
                 profile_completion_date = CASE WHEN $8 AND profile_completion_date IS NULL THEN NOW() ELSE profile_completion_date END
                 ${usernameClause}
                 ${avatarClause}
-            WHERE id = $${params.length}`,
+            WHERE id = $${userIdParam}`,
           params
         );
         return res.status(200).json({
@@ -2323,7 +2324,7 @@ export default async function handler(req, res) {
           user_role: newRole,
         });
       } else {
-        const params = [full_name, phone || null, birthdate || null, bike_type || null, userId];
+        const params = [full_name, phone || null, birthdate || null, bike_type || null];
         let avatarClause = '';
         let usernameClause = '';
         if (sanitizedAvatarUrl !== undefined) {
@@ -2332,12 +2333,13 @@ export default async function handler(req, res) {
         if (normalizedUsername !== undefined) {
           usernameClause = `, username = $${params.push(normalizedUsername)}`;
         }
+        const userIdParam = params.push(userId);
         await query(
           `UPDATE users
             SET full_name = $1, phone = $2, birthdate = $3, bike_type = $4
                 ${usernameClause}
                 ${avatarClause}
-            WHERE id = $${params.length}`,
+            WHERE id = $${userIdParam}`,
           params
         );
         return res.status(200).json({ message: 'Profile updated', user_role: currentRole });
