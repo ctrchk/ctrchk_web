@@ -1442,7 +1442,7 @@ document.addEventListener('DOMContentLoaded', function() {
     async function enforceTermsAgreement() {
         if (!isLoggedIn()) return;
 
-        const CURRENT_TERMS_VERSION = 'v2.2.0';
+        const CURRENT_TERMS_VERSION = 'v2.3.0';
 
         // Don't enforce on terms or contact or policy pages themselves to allow viewing
         const bypassPages = ['/terms', '/about', '/contact', '/verify-email', '/login', '/register', '/reset-password', '/forgot-password'];

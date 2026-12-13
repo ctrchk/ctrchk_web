@@ -849,11 +849,27 @@ export default async function handler(req, res) {
         const [xpEarned, coinsEarned] = CHECKIN_REWARDS[cycleDay] || [20, 0];
 
         // Record check-in
-        await query(
+        const insertedCheckin = await query(
           `INSERT INTO user_daily_checkins (user_id, checkin_date, xp_earned, coins_earned, streak_day)
-           VALUES ($1, $2, $3, $4, $5) ON CONFLICT (user_id, checkin_date) DO NOTHING`,
+           VALUES ($1, $2, $3, $4, $5)
+           ON CONFLICT (user_id, checkin_date) DO NOTHING
+           RETURNING id`,
           [userData.userId, today, xpEarned, coinsEarned, newStreak]
         );
+        if (insertedCheckin.rows.length === 0) {
+          const { rows: concurrentCheckin } = await query(
+            'SELECT xp_earned, coins_earned, streak_day FROM user_daily_checkins WHERE user_id = $1 AND checkin_date = $2',
+            [userData.userId, today]
+          );
+          const profile = await ensureGameProfile(userData.userId);
+          return res.status(200).json({
+            already_checked_in: true,
+            xp_earned: concurrentCheckin[0]?.xp_earned || 0,
+            coins_earned: concurrentCheckin[0]?.coins_earned || 0,
+            streak: concurrentCheckin[0]?.streak_day || 0,
+            gameProfile: profile,
+          });
+        }
 
         // Update game profile
         const profile = await ensureGameProfile(userData.userId);

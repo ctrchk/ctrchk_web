@@ -1,9 +1,9 @@
 // CTRC HK Service Worker — PWA 離線緩存
-// Version: 2.4.4
+// Version: 2.4.5
 
-const CACHE_NAME = 'ctrchk-v13';
-const STATIC_CACHE = 'ctrchk-static-v13';
-const DYNAMIC_CACHE = 'ctrchk-dynamic-v13';
+const CACHE_NAME = 'ctrchk-v14';
+const STATIC_CACHE = 'ctrchk-static-v14';
+const DYNAMIC_CACHE = 'ctrchk-dynamic-v14';
 
 // 預緩存的靜態資源（核心 shell）
 const PRECACHE_URLS = [

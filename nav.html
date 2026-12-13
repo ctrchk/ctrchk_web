@@ -281,8 +281,12 @@
       border: 1px solid var(--app-border, #2d4d2d);
       border-radius: 12px;
       margin-top: 4px;
-      max-height: 250px;
+      max-height: min(250px, 38vh);
       overflow-y: auto;
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-y;
+      pointer-events: auto;
       z-index: 1000;
       display: none;
       box-shadow: 0 4px 12px rgba(0,0,0,0.3);
@@ -1239,10 +1243,11 @@
 
         input.oninput = () => {
           clearTimeout(debounceTimer);
+          this.clearPlannedRoute();
+          onSelect(null);
           const val = input.value.trim();
           if (!val) {
             results.classList.remove('show');
-            onSelect(null);
             return;
           }
           debounceTimer = setTimeout(() => this.performSearch(val, results, onSelect, input), 300);
@@ -1265,15 +1270,6 @@
         });
       },
 
-      // HK80 to WGS84 Conversion Logic
-      hk80ToWgs84(N, E) {
-        if (isNaN(N) || isNaN(E)) return [114.178556, 22.312133];
-        // More accurate linear approximation for HK region (corrected false Easting to 836694.05)
-        const lat = 22.312133 + (N - 819069.80) / 111232.0;
-        const lon = 114.178556 + (E - 836694.05) / (111320.0 * Math.cos(22.312133 * Math.PI / 180));
-        return [lon, lat];
-      },
-
       isInTseungKwanO(coords) {
         if (!coords || isNaN(coords[0]) || isNaN(coords[1])) return false;
         const [lon, lat] = coords;
@@ -1292,71 +1288,69 @@
                  s.code.includes(normalizedQuery);
         }).slice(0, 5);
 
-        // 2. Search Gov API
+        // Government search is proxied so HK1980 coordinates are transformed accurately
+        // and results outside Tseung Kwan O are removed before reaching the UI.
         let govResults = [];
         try {
-          const resp = await fetch(`https://www.map.gov.hk/gs/api/v1.0.0/locationSearch?q=${encodeURIComponent(query)}`);
-          const data = await resp.json();
-          govResults = (data || []).slice(0, 10).map(item => {
-            // Check if coordinates need conversion (Gov API returns HK80 x, y)
-            const ny = parseFloat(item.y);
-            const ex = parseFloat(item.x);
-            const coords = this.hk80ToWgs84(ny, ex);
-            return {
-              name: item.nameZH,
-              addr: item.addressZH,
-              center: coords,
+          const resp = await fetch(`/api/location-search?q=${encodeURIComponent(query)}`);
+          if (resp.ok) {
+            const data = await resp.json();
+            govResults = (Array.isArray(data.results) ? data.results : []).map(item => ({
+              name: item.name,
+              addr: item.address,
+              center: [Number(item.lon), Number(item.lat)],
               isGov: true
-            };
-          });
+            }));
+          }
         } catch (e) {
-          console.warn('Gov API search failed', e);
+          console.warn('[Nav] TKO location search failed', e);
         }
 
-        // Render results
-        container.innerHTML = '';
+        container.replaceChildren();
         const all = [...localResults, ...govResults].filter(item => this.isInTseungKwanO(item.center));
 
         if (all.length === 0) {
-          container.innerHTML = '<div class="search-result-item" style="color: rgba(255,255,255,0.4);">無搜尋結果</div>';
+          const empty = document.createElement('div');
+          empty.className = 'search-result-item';
+          empty.textContent = '將軍澳區內找不到結果';
+          container.appendChild(empty);
         } else {
           all.forEach(item => {
-            const el = document.createElement('div');
+            const el = document.createElement('button');
+            el.type = 'button';
             el.className = 'search-result-item';
-            el.innerHTML = `
-              <i class="fas ${item.isStation ? 'fa-bicycle' : 'fa-location-dot'}"></i>
-              <div style="flex: 1;">
-                <div style="display:flex; align-items:center; gap:8px;">
-                  <span class="search-result-name">${item.name}</span>
-                  ${item.isStation ? `<span class="search-result-tag">${item.code || '站點'}</span>` : ''}
-                </div>
-                <div class="search-result-addr">${item.addr || ''}</div>
-              </div>
-            `;
+            el.style.width = '100%';
+            el.style.textAlign = 'left';
+            const icon = document.createElement('i');
+            icon.className = `fas ${item.isStation ? 'fa-bicycle' : 'fa-location-dot'}`;
+            const content = document.createElement('span');
+            content.style.flex = '1';
+            const heading = document.createElement('span');
+            heading.style.display = 'flex';
+            heading.style.alignItems = 'center';
+            heading.style.gap = '8px';
+            const name = document.createElement('span');
+            name.className = 'search-result-name';
+            name.textContent = item.name || '未命名地點';
+            heading.appendChild(name);
+            if (item.isStation) {
+              const tag = document.createElement('span');
+              tag.className = 'search-result-tag';
+              tag.textContent = item.code || '站點';
+              heading.appendChild(tag);
+            }
+            const address = document.createElement('span');
+            address.className = 'search-result-addr';
+            address.textContent = item.addr || '';
+            content.append(heading, address);
+            el.append(icon, content);
+            container.appendChild(el);
             el.onclick = () => {
               input.value = item.isStation ? `${item.code} ${item.name}` : item.name;
               container.classList.remove('show');
 
-              // Snap search result to nearest cycle track if possible
-              let finalCenter = item.center;
-              try {
-                if (this.localTracks && item.center && !isNaN(item.center[0])) {
-                  const pt = turf.point(item.center);
-                  let minDist = 0.2; // 200m search radius
-                  this.localTracks.features.forEach(f => {
-                     // Pass only geometry for better compatibility
-                     const d = turf.pointToLineDistance(pt, f.geometry);
-                     if (d < minDist) {
-                       minDist = d;
-                       const snapped = turf.nearestPointOnLine(f.geometry, pt);
-                       finalCenter = snapped.geometry.coordinates;
-                     }
-                  });
-                }
-              } catch (e) {
-                console.warn('[Nav] Snapping failed', e);
-              }
-              onSelect(finalCenter);
+              // Keep the geocoded location exact; route planning separately snaps only to the local path graph.
+              onSelect(item.center);
             };
             container.appendChild(el);
           });
@@ -2010,35 +2004,80 @@
           btn.textContent = '開始導航';
         }
 
-        if (isReady) {
+        const routeKey = JSON.stringify({
+          start: this.startLocation ? this.startLocation.map(value => Number(value).toFixed(5)) : 'gps',
+          end: this.endLocation && this.endLocation.map(value => Number(value).toFixed(5)),
+          waypoints: this.waypoints.filter(point => point.location).map(point => point.location.map(value => Number(value).toFixed(5))),
+        });
+        if (isReady && !this.routeData && !this.isPlanningRoute && this.lastRoutePlanKey !== routeKey) {
+          this.lastRoutePlanKey = routeKey;
           this.planRoute();
         }
       },
 
-      async planRoute() {
-        const start = this.startLocation || this.currentLocation;
-        const end = this.endLocation;
-        if (!start || !end) return;
+      clearPlannedRoute(resetAttempt = true) {
+        this.routeRequestId = (this.routeRequestId || 0) + 1;
+        this.isPlanningRoute = false;
+        if (resetAttempt) this.lastRoutePlanKey = null;
+        this.routeData = null;
+        const source = this.map && this.map.getSource && this.map.getSource('route');
+        if (source) source.setData({ type: 'FeatureCollection', features: [] });
+        const options = document.getElementById('route-options');
+        if (options) options.style.display = 'none';
+        const status = document.getElementById('route-safety-message');
+        if (status) status.remove();
+      },
 
-        console.log('[Nav] Planning route...');
-        const points = [start, ...this.waypoints.filter(w => w.location).map(w => w.location), end];
-
-        // For simplicity, if there are waypoints, we only find one route.
-        // If it's direct start-to-end, we can try to find two options.
-        if (points.length > 2) {
-          const route = await this.getFullPath(points);
-          if (route) {
-            this.useRoute(route);
-            document.getElementById('route-options').style.display = 'none';
-          }
-          return;
+      showRouteSafetyMessage(text, isWarning) {
+        let message = document.getElementById('route-safety-message');
+        if (!message) {
+          message = document.createElement('p');
+          message.id = 'route-safety-message';
+          message.setAttribute('role', 'status');
+          message.style.cssText = 'margin:0 0 12px;padding:10px 12px;border-radius:10px;font-size:13px;line-height:1.5;';
+          document.getElementById('route-options').before(message);
         }
+        message.textContent = text;
+        message.style.background = isWarning ? 'rgba(231,76,60,.14)' : 'rgba(46,204,113,.12)';
+        message.style.color = isWarning ? '#ffd8d3' : 'var(--app-text-primary, #fff)';
+      },
 
-        // Search for multiple routes between start and end
-        const routes = await this.findMultipleRoutes(start, end);
-        if (routes && routes.length > 0) {
-          this.displayRouteOptions(routes);
-          this.useRoute(routes[0]);
+      async planRoute() {
+        if (this.isPlanningRoute) return;
+        this.isPlanningRoute = true;
+        const requestId = this.routeRequestId || 0;
+        try {
+          const start = this.startLocation || this.currentLocation;
+          const end = this.endLocation;
+          if (!start || !end) return;
+
+          const points = [start, ...this.waypoints.filter(w => w.location).map(w => w.location), end];
+          if (points.length > 2) {
+            const route = await this.getFullPath(points);
+            if (requestId !== this.routeRequestId) return;
+            if (route) {
+              this.useRoute(route);
+              document.getElementById('route-options').style.display = 'none';
+              this.showRouteSafetyMessage('路線只使用將軍澳單車徑及行人路網絡，並優先選擇單車徑。', false);
+            } else {
+              this.clearPlannedRoute(false);
+              this.showRouteSafetyMessage('附近找不到連接的單車徑或行人路，請改選將軍澳區內另一個地點。', true);
+            }
+            return;
+          }
+
+          const routes = await this.findMultipleRoutes(start, end);
+          if (requestId !== this.routeRequestId) return;
+          if (routes && routes.length > 0) {
+            this.displayRouteOptions(routes);
+            this.useRoute(routes[0]);
+            this.showRouteSafetyMessage('路線只使用將軍澳單車徑及行人路網絡，並優先選擇單車徑。', false);
+          } else {
+            this.clearPlannedRoute(false);
+            this.showRouteSafetyMessage('附近找不到連接的單車徑或行人路，請改選將軍澳區內另一個地點。', true);
+          }
+        } finally {
+          if (requestId === this.routeRequestId) this.isPlanningRoute = false;
         }
       },
 
@@ -2050,50 +2089,19 @@
 
         for (let i = 0; i < points.length - 1; i++) {
           const segment = await this.getRouteSegment(points[i], points[i+1]);
-          if (segment) {
-            fullPath = fullPath.concat(i === 0 ? segment.coords : segment.coords.slice(1));
-            totalDist += segment.distance;
-            totalWeight += (segment.weight || (segment.distance * 5));
-            allSegmentTypes = allSegmentTypes.concat(segment.segmentTypes || new Array(segment.coords.length - 1).fill('pedestrian'));
-          }
+          if (!segment) return null;
+          fullPath = fullPath.concat(i === 0 ? segment.coords : segment.coords.slice(1));
+          totalDist += segment.distance;
+          totalWeight += (segment.weight || (segment.distance * 5));
+          allSegmentTypes = allSegmentTypes.concat(segment.segmentTypes || new Array(segment.coords.length - 1).fill('pedestrian'));
         }
         return fullPath.length > 0 ? { coords: fullPath, distance: totalDist, weight: totalWeight, segmentTypes: allSegmentTypes } : null;
       },
 
       async findMultipleRoutes(p1, p2) {
-        const routes = [];
-        // 1. Primary route (weighted)
         const primary = await this.getRouteSegment(p1, p2);
-        if (primary) routes.push(primary);
-
-        // 2. Try to find a secondary route by temporarily penalizing the nodes in primary route
-        // This is a bit complex for a simple graph, so we'll just use the primary one
-        // and maybe a Mapbox fallback as alternative if they differ significantly.
-        const mapbox = await this.getMapboxRoute(p1, p2);
-        if (mapbox && Math.abs(mapbox.weight - primary.weight) > 100) {
-           routes.push(mapbox);
-        }
-
-        return routes;
-      },
-
-      async getMapboxRoute(p1, p2) {
-        const url = `https://api.mapbox.com/directions/v5/mapbox/cycling/${p1[0]},${p1[1]};${p2[0]},${p2[1]}?geometries=geojson&access_token=${mapboxgl.accessToken}`;
-        try {
-          const resp = await fetch(url);
-          const data = await resp.json();
-          if (data.routes && data.routes[0]) {
-            return {
-              coords: data.routes[0].geometry.coordinates,
-              distance: data.routes[0].distance,
-              weight: data.routes[0].distance * 5,
-              segmentTypes: new Array(data.routes[0].geometry.coordinates.length - 1).fill('pedestrian'),
-              isMapbox: true
-            };
-          }
-        } catch (e) {}
-        return null;
-      },
+        return primary ? [primary] : [];
+      }
 
       displayRouteOptions(routes) {
         const container = document.getElementById('route-options');
@@ -2136,54 +2144,16 @@
       },
 
       async getRouteSegment(p1, p2) {
-        // 1. Try local A* first
-        const local = this.planLocalRoute(p1, p2);
-        if (local) {
-          console.log('[Nav] Using local route segment');
-          return local;
-        }
-
-        // 2. Fallback to Mapbox Directions / OSRM
-        try {
-          if (window.mapboxgl && mapboxgl.accessToken && !mapboxgl.accessToken.startsWith('pk.eyJ1I')) {
-            const url = `https://api.mapbox.com/directions/v5/mapbox/cycling/${p1[0]},${p1[1]};${p2[0]},${p2[1]}?geometries=geojson&access_token=${mapboxgl.accessToken}`;
-            const resp = await fetch(url);
-            const data = await resp.json();
-            if (data.routes && data.routes[0]) {
-              return {
-                coords: data.routes[0].geometry.coordinates,
-                distance: data.routes[0].distance,
-                weight: data.routes[0].distance * 5,
-                segmentTypes: new Array(data.routes[0].geometry.coordinates.length - 1).fill('pedestrian')
-              };
-            }
-          }
-        } catch (e) {}
-
-        // 3. Fallback to free OSRM Public API
-        try {
-          const osrmUrl = `https://router.project-osrm.org/route/v1/biking/${p1[0]},${p1[1]};${p2[0]},${p2[1]}?overview=full&geometries=geojson`;
-          const resp = await fetch(osrmUrl);
-          const data = await resp.json();
-          if (data.routes && data.routes[0]) {
-            return {
-              coords: data.routes[0].geometry.coordinates,
-              distance: data.routes[0].distance,
-              weight: data.routes[0].distance * 2,
-              segmentTypes: new Array(data.routes[0].geometry.coordinates.length - 1).fill('track')
-            };
-          }
-        } catch (e) {
-          console.error('[Nav] OSRM fallback failed', e);
-        }
-        return null;
+        // The local graph contains only mapped cycling tracks and pedestrian paths.
+        // If it cannot connect the points, fail closed instead of using vehicle routing.
+        return this.planLocalRoute(p1, p2);
       },
 
       planLocalRoute(p1, p2) {
         if (!this.graph) return null;
 
         const snap = (p) => {
-          let best = null, minDist = 0.5; // 500m snap
+          let best = null, minDist = 0.04; // Only connect to mapped paths within 40m
           this.graph.nodes.forEach((coord, key) => {
             const d = turf.distance(p, coord);
             if (d < minDist) { minDist = d; best = key; }

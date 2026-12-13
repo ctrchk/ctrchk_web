@@ -1469,10 +1469,104 @@
     }, delay);
   }
 
+  async function maybeShowDailyCheckinPrompt() {
+    if (!isStandalone || !localStorage.getItem('accessToken')) return;
+
+    const today = new Date().toISOString().slice(0, 10);
+    const promptKey = 'dailyCheckinPromptDate';
+    if (localStorage.getItem(promptKey) === today || document.getElementById('daily-checkin-prompt')) return;
+
+    const token = localStorage.getItem('accessToken');
+    localStorage.setItem(promptKey, today);
+    let progress;
+    try {
+      const response = await fetch('/api/getHistory', {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: 'no-store',
+      });
+      if (!response.ok) {
+        localStorage.removeItem(promptKey);
+        return;
+      }
+      progress = await response.json();
+    } catch (error) {
+      localStorage.removeItem(promptKey);
+      console.warn('[Checkin] Unable to verify today\'s status:', error);
+      return;
+    }
+
+    const checkins = Array.isArray(progress.checkins) ? progress.checkins : [];
+    const alreadyCheckedIn = checkins.some((item) => String(item.checkin_date || '').slice(0, 10) === today);
+    if (alreadyCheckedIn) {
+      localStorage.setItem(promptKey, today);
+      return;
+    }
+
+    localStorage.setItem(promptKey, today);
+    const overlay = document.createElement('div');
+    overlay.id = 'daily-checkin-prompt';
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-modal', 'true');
+    overlay.setAttribute('aria-labelledby', 'daily-checkin-title');
+    overlay.style.cssText = 'position:fixed;inset:0;z-index:10050;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(5,12,8,.78);backdrop-filter:blur(10px);';
+
+    const panel = document.createElement('section');
+    panel.style.cssText = 'width:min(100%,380px);padding:28px;border-radius:22px;border:1px solid rgba(191,227,64,.35);background:#14241a;color:#f5f7f2;box-shadow:0 18px 60px rgba(0,0,0,.4);text-align:center;font-family:inherit;';
+    panel.innerHTML = '<p style="margin:0 0 8px;color:#bfe340;font-size:12px;font-weight:800;letter-spacing:.12em;">每日獎勵</p><h2 id="daily-checkin-title" style="margin:0 0 10px;font-size:24px;line-height:1.35;">今日簽到</h2><p id="daily-checkin-message" style="margin:0 0 22px;color:rgba(245,247,242,.75);line-height:1.6;">完成簽到即可領取今日 XP 與里程幣獎勵。</p><button id="daily-checkin-claim" type="button" style="width:100%;min-height:48px;border:0;border-radius:13px;background:#bfe340;color:#14241a;font-size:16px;font-weight:800;cursor:pointer;">簽到並領取獎勵</button><button id="daily-checkin-dismiss" type="button" style="margin-top:10px;width:100%;min-height:44px;border:1px solid rgba(245,247,242,.2);border-radius:13px;background:transparent;color:#f5f7f2;font-size:14px;cursor:pointer;">稍後再說</button>';
+    overlay.appendChild(panel);
+    document.body.appendChild(overlay);
+
+    const claimButton = panel.querySelector('#daily-checkin-claim');
+    const dismissButton = panel.querySelector('#daily-checkin-dismiss');
+    const message = panel.querySelector('#daily-checkin-message');
+    dismissButton.addEventListener('click', () => overlay.remove());
+    overlay.addEventListener('click', (event) => {
+      if (event.target === overlay) overlay.remove();
+    });
+    let checkinCompleted = false;
+    claimButton.focus();
+    claimButton.addEventListener('click', async () => {
+      if (checkinCompleted) {
+        overlay.remove();
+        return;
+      }
+      claimButton.disabled = true;
+      claimButton.textContent = '簽到處理中…';
+      try {
+        const response = await fetch('/api/getHistory?action=checkin', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ checkin_date: today }),
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.message || '簽到失敗');
+
+        const xp = Number(result.xp_earned || 0);
+        const coins = Number(result.coins_earned || 0);
+        const localCheckins = JSON.parse(localStorage.getItem('dailyCheckins') || '{}');
+        localCheckins[today] = new Date().toISOString();
+        localStorage.setItem('dailyCheckins', JSON.stringify(localCheckins));
+        if (result.gameProfile) localStorage.setItem('gameProfile', JSON.stringify(result.gameProfile));
+        message.textContent = `簽到成功，獲得 ${xp} XP 及 ${coins} 里程幣。`;
+        checkinCompleted = true;
+        claimButton.textContent = '完成';
+        claimButton.disabled = false;
+        dismissButton.style.display = 'none';
+        if (typeof window.broadcastMileageUpdate === 'function') window.broadcastMileageUpdate({ source: 'daily_checkin' });
+      } catch (error) {
+        claimButton.disabled = false;
+        claimButton.textContent = '重試簽到';
+        message.textContent = error.message || '簽到失敗，請稍後重試。';
+      }
+    });
+  }
+
   // Kick off reminder scheduling and push subscription when the page loads.
   // Notifications are ON by default: automatically request permission if not
   // yet asked, and subscribe to push unless the user has opted out.
   window.addEventListener('load', () => {
+    maybeShowDailyCheckinPrompt();
+
     // One-time migration: re-enable push notifications for all existing users.
     // Any previous opt-out (pushNotificationsDisabled='1') is cleared so that
     // every user starts fresh with notifications enabled by default.
