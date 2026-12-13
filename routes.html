@@ -1652,9 +1652,9 @@ function renderRoutes() {
                     }
                 }
 
-                stopSelect.innerHTML = displayStops.map((s, idx) => {
-                    if (idx === displayStops.length - 1) return ''; // Cannot start at the very last stop
-                    return `<option value="${idx}">${s.code ? s.code + ' ' : ''}${s.name}</option>`;
+                stopSelect.innerHTML = displayStops.slice(0, -1).map((s, idx) => {
+                    const label = [s.code, s.name].filter(Boolean).join(' ');
+                    return `<option value="${idx}">${label || `車站 ${idx + 1}`}</option>`;
                 }).join('');
 
                 controlsArea.appendChild(stopSelect);
@@ -1825,10 +1825,13 @@ function selectRoute(route) {
     selectedDirIndex = 0;
     renderRoutes();
 
-    // Auto-select first direction and show on map
+    // A route can be rideable from its stops even when no GPX track is attached.
+    document.getElementById('app-start-ride-btn').classList.add('visible');
     if (route.gpx && route.gpx.length > 0) {
-        document.getElementById('app-start-ride-btn').classList.add('visible');
         showRouteOnMap(route, 0);
+    } else if (routeLayer) {
+        map.removeLayer(routeLayer);
+        routeLayer = null;
     }
 
     // Scroll the selected card into view

@@ -780,7 +780,7 @@
             // After potential slicing in init, the target start stop is always routeStops[0]
             const dist = haversineM(lat, lon, routeStops[0].lat, routeStops[0].lon);
             document.getElementById('gts-dist-val').textContent = formatDist(dist);
-            if (dist <= STOP_DETECTION_RADIUS_M) beginRide();
+            // Keep the station selector actionable even when the rider is already near the first stop.
         } else if (rideStarted && !isFreeMode) {
             updateHUD(lat, lon, speedKmh);
             checkStops(lat, lon);
@@ -1180,8 +1180,11 @@
         const stopTop = document.getElementById('stat-stops-top');
         if (stopTop) stopTop.textContent = `0/${routeStops.length}`;
         const sel = document.getElementById('gts-stop-select');
-        // The dropdown should show all stops from the ORIGINAL route
-        sel.innerHTML = fullRouteStops.slice(0, -1).map((s, i) => `<option value="${i}">${s.name}</option>`).join('');
+        // Starting at the final stop would leave no remaining route to ride.
+        sel.innerHTML = fullRouteStops.slice(0, -1).map((s, i) => {
+            const label = [s.code, s.name].filter(Boolean).join(' ');
+            return `<option value="${i}">${label || `車站 ${i + 1}`}</option>`;
+        }).join('');
 
         // Find the current index of the first stop of routeStops within fullRouteStops
         const currentStartIdx = fullRouteStops.findIndex(s => s.name === routeStops[0].name);

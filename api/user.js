@@ -1638,13 +1638,13 @@ export default async function handler(req, res) {
       try {
         const { rows: taRows } = await query(
           "SELECT agreed_at FROM terms_agreements WHERE user_id = $1 AND version = $2",
-          [user.id, 'v2.2.0']
+          [user.id, 'v2.3.0']
         );
         user.terms_agreed = taRows.length > 0;
-        user.terms_version = 'v2.2.0';
+        user.terms_version = 'v2.3.0';
       } catch (taErr) {
         user.terms_agreed = false;
-        user.terms_version = 'v2.2.0';
+        user.terms_version = 'v2.3.0';
       }
 
       return res.status(200).json(user);

@@ -57,7 +57,7 @@ export default async function handler(req, res) {
     try {
       const { rows: taRows } = await query(
         "SELECT agreed_at FROM terms_agreements WHERE user_id = $1 AND version = $2",
-        [user.id, 'v2.2.0']
+        [user.id, 'v2.3.0']
       );
       termsAgreed = taRows.length > 0;
     } catch (e) {}
@@ -78,7 +78,7 @@ export default async function handler(req, res) {
         email_verified: user.email_verified || false,
         avatar_url: user.avatar_url || null,
         terms_agreed: termsAgreed,
-        terms_version: 'v2.2.0'
+        terms_version: 'v2.3.0'
       }
     });
 
